@@ -1,0 +1,5 @@
+package: gen
+output: gen/book_client.gen.go
+generate:
+  client: true
+  models: true

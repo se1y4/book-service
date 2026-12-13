@@ -1,0 +1,159 @@
+version: "2"
+run:
+  tests: true
+output:
+  formats:
+    tab:
+      path: stdout
+  sort-order:
+    - linter
+    - file
+    - severity
+linters:
+  default: none
+  enable:
+    - asciicheck
+    - bidichk
+    - bodyclose
+    - canonicalheader
+    - containedctx
+    - contextcheck
+    - copyloopvar
+    - cyclop
+    - dogsled
+    - dupl
+    - dupword
+    - durationcheck
+    - errcheck
+    - errchkjson
+    - errname
+    - exhaustive
+    - gochecknoglobals
+    - goconst
+    - gocritic
+    - godox
+    - gosec
+    - govet
+    - iface
+    - inamedparam
+    - ineffassign
+    - interfacebloat
+    - lll
+    - mirror
+    - mnd
+    - musttag
+    - nestif
+    - nolintlint
+    - predeclared
+    - promlinter
+    - reassign
+    - recvcheck
+    - rowserrcheck
+    - sqlclosecheck
+    - staticcheck
+    - testifylint
+    - unconvert
+    - unparam
+    - unused
+    - usestdlibvars
+  settings:
+    cyclop:
+      max-complexity: 25
+      package-average: 25
+    dogsled:
+      max-blank-identifiers: 2
+    dupl:
+      threshold: 150
+    errcheck:
+      disable-default-exclusions: false
+      check-type-assertions: true
+      check-blank: false
+    errchkjson:
+      check-error-free-encoding: false
+      report-no-exported: true
+    exhaustive:
+      check:
+        - switch
+        - map
+      default-signifies-exhaustive: true
+      package-scope-only: false
+      explicit-exhaustive-map: false
+      explicit-exhaustive-switch: false
+      default-case-required: true
+    goconst:
+      match-constant: true
+      min-len: 3
+      min-occurrences: 3
+      numbers: true
+      min: 3
+      max: 3
+      ignore-calls: true
+    iface:
+      enable:
+        - identical
+        - unused
+        - opaque
+    inamedparam:
+      skip-single-param: false
+    interfacebloat:
+      max: 10
+    lll:
+      line-length: 120
+    nestif:
+      min-complexity: 5
+    nolintlint:
+      require-explanation: false
+      require-specific: false
+      allow-unused: false
+    promlinter:
+      strict: true
+    reassign:
+      patterns:
+        - .*
+    rowserrcheck:
+      packages:
+        - github.com/jmoiron/sqlx
+    unused:
+      field-writes-are-uses: true
+      post-statements-are-reads: false
+      exported-fields-are-used: true
+      parameters-are-used: true
+      local-variables-are-used: false
+      generated-is-used: true
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    rules:
+      - linters:
+          - lll
+        path: internal/domain/dto/config.go
+      - linters:
+          - gochecknoglobals
+        path: internal/domain/dto/errors.go
+      - linters:
+          - gochecknoglobals
+        path: internal/infrastructure/database/db.go
+      - linters:
+          - cyclop
+          - goconst
+        path: (.+)_test\.go
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+formatters:
+  enable:
+    - gofumpt
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$

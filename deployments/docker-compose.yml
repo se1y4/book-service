@@ -1,0 +1,49 @@
+name: book-service
+
+networks:
+  book_service:
+    external: true
+
+services:
+  http:
+    build:
+      context: ../
+      dockerfile: ./build/dev.Dockerfile
+    hostname: http
+    container_name: http
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8085:8080" # HTTP API
+      - "2345-2346:2345-2346" # delve: air (:2345) и go_debug.sh (:2346)
+    env_file: ../configs/.env.example
+    volumes:
+      - ".././:/build"
+    networks:
+      - book_service
+  db:
+    image: harbor.drom.ru/proxy_cache/library/percona:8.0.19-10-centos
+    # Образ есть только для amd64 — на arm64-хостах (Apple Silicon) идёт эмуляция.
+    platform: linux/amd64
+    command: --default-authentication-plugin=mysql_native_password
+    hostname: db
+    container_name: db
+    environment:
+      MYSQL_ROOT_PASSWORD: pass
+      MYSQL_DATABASE: books
+      TZ: Asia/Vladivostok
+    volumes:
+      - book-service-data:/var/lib/mysql:rw
+    ports:
+      - "127.0.0.1:3306:3306"
+    networks:
+      - book_service
+    healthcheck:
+      test: [ "CMD", "mysqladmin" ,"ping", "-h", "localhost" ]
+      timeout: 20s
+      retries: 10
+
+volumes:
+  book-service-data: {}

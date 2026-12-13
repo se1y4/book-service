@@ -1,0 +1,38 @@
+services:
+  http:
+    build:
+      context: ../
+      dockerfile: ./build/Dockerfile
+    hostname: http
+    container_name: http
+    restart: always
+    depends_on:
+      - "db"
+    env_file: ../configs/.env.ci
+  db:
+    image: harbor.drom.ru/proxy_cache/library/percona:8.0.19-10-centos
+    # Образ есть только для amd64 — на arm64-хостах (Apple Silicon) идёт эмуляция.
+    platform: linux/amd64
+    command: --default-authentication-plugin=mysql_native_password
+    hostname: db
+    container_name: db
+    ports:
+      - "3307:3306" # Порт наружу если вдруг нужно подключиться к тестовой БД из IDE
+    environment:
+      MYSQL_ROOT_PASSWORD: pass
+      MYSQL_DATABASE: books
+      TZ: Asia/Vladivostok
+  tester:
+    hostname: tester
+    container_name: tester
+    restart: always
+    build:
+      context: ../
+      dockerfile: ./build/Dockerfile.test
+    volumes:
+      - ../integration-tests:/app/integration-tests
+      - ../migrations:/app/migrations
+      - ../seeds:/app/seeds
+    env_file: ../configs/.env.ci
+    ports:
+      - "2345:2345"

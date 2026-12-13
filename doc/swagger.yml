@@ -1,0 +1,129 @@
+openapi: 3.0.3
+info:
+  title: Book Service API
+  description: "Go REST API сервис «Книги»: чтение списка книг и поиск по ID"
+  version: 0.0.1
+servers:
+  - url: http://localhost:8085
+    description: Локальная песочница (docker-compose)
+paths:
+  /:
+    get:
+      operationId: listBooks
+      summary: Все записи
+      description: Возвращает все книги таблицы books.
+      tags:
+        - books
+      responses:
+        '200':
+          description: Список книг
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      payload:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Book'
+              example:
+                success: true
+                payload:
+                  - id: 1
+                    author: Robert C. Martin
+                    book: Clean Code
+                  - id: 2
+                    author: Andrew Hunt, David Thomas
+                    book: The Pragmatic Programmer
+                error: null
+  /id/{id}:
+    get:
+      operationId: getBookById
+      summary: Запись по ID
+      description: Возвращает одну книгу по id.
+      tags:
+        - books
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        '200':
+          description: Одна запись
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      payload:
+                        $ref: '#/components/schemas/Book'
+              example:
+                success: true
+                payload:
+                  id: 3
+                  author: Eric Evans
+                  book: Domain-Driven Design
+                error: null
+        '400':
+          description: id не является целым положительным числом
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                payload: null
+                error: invalid id
+        '404':
+          description: Книга с таким id не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                payload: null
+                error: "book not found: id=999"
+components:
+  schemas:
+    Book:
+      type: object
+      required:
+        - id
+        - author
+        - book
+      properties:
+        id:
+          type: integer
+          format: int64
+        author:
+          type: string
+        book:
+          type: string
+    Envelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        payload: {}
+        error:
+          type: string
+          nullable: true
+    ErrorEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        payload: {}
+        error:
+          type: string
+          nullable: true

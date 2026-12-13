@@ -1,0 +1,172 @@
+image: harbor.drom.ru/proxy_cache/library/golang:1.25
+
+stages:
+  - check_format
+  - check_updates
+  - test
+  - build
+  - integration-test
+
+variables:
+  IMAGE_NAME: book-services/book-service
+  DOCKERFILE: build/Dockerfile
+  DOCKER_IMAGE: ${CONTAINER_REGISTRY}/${IMAGE_NAME}
+  TAGGED_IMAGE_NAME: ${DOCKER_IMAGE}:1.0.${CI_COMMIT_SHORT_SHA}.${CI_COMMIT_REF_NAME}
+  TAGGED_IMAGE_NAME_LATEST: ${DOCKER_IMAGE}:latest
+
+.go-cache:
+  variables:
+    GOPATH: "${CI_PROJECT_DIR}/.go"
+  cache:
+    paths:
+      - .go/pkg/mod/
+  before_script:
+    - mkdir -p .go
+    - export PATH=$PATH:$(go env GOPATH)/bin
+
+unit_tests:
+  stage: test
+  extends: [ .go-cache ]
+  tags:
+    - dev
+  only:
+    - merge_requests
+    - master
+  script:
+    - go test -v -race ./internal/... ./cmd/...
+
+check_style:
+  stage: check_format
+  extends: [ .go-cache ]
+  tags:
+    - dev
+  only:
+    - merge_requests
+    - master
+  script:
+    - test -z "$(gofmt -d -l ./cmd/ ./internal/ | tee /dev/stderr)"
+
+lint:
+  stage: check_format
+  allow_failure: true
+  extends: [ .go-cache ]
+  tags:
+    - dev
+  only:
+    - merge_requests
+    - master
+  script:
+    - curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b $(go env GOPATH)/bin v2.8.0
+    - echo $CI_MERGE_REQUEST_DIFF_BASE_SHA
+    - if [[ "$CI_COMMIT_REF_NAME" == "master" ]];
+      then
+        golangci-lint run -c .golangci.yml ./cmd/... ./internal/...;
+      else
+        golangci-lint run -c .golangci.yml --new-from-rev "${CI_MERGE_REQUEST_DIFF_BASE_SHA}" ./cmd/... ./internal/...;
+      fi;
+
+govulncheck:
+  stage: check_updates
+  extends: [ .go-cache ]
+  tags:
+    - dev
+  only:
+    - merge_requests
+    - master
+  allow_failure: true
+  script:
+    - go install golang.org/x/vuln/cmd/govulncheck@latest
+    - govulncheck ./...
+
+golist:
+  stage: check_updates
+  extends: [ .go-cache ]
+  tags:
+    - dev
+  only:
+    - merge_requests
+    - master
+  allow_failure: true
+  script:
+    - test -z "$(go list -u -mod=readonly -f '{{if (and (not (or .Main .Indirect)) .Update)}}{{.Path}} {{.Version}} -> {{.Update.Version}}{{end}}' -m all| tee /dev/stderr)"
+
+build:
+  stage: build
+  image:
+    name: $MOBY_BUILDKIT_IMAGE
+    entrypoint: [""]
+  when: manual
+  allow_failure: false
+  only:
+    - merge_requests
+    - master
+  tags:
+    - dev
+  needs:
+    - check_style
+    - unit_tests
+  variables:
+    BUILDKITD_FLAGS: --oci-worker-no-process-sandbox
+    DOCKER_CONFIG: /home/user/.docker
+  before_script:
+    - |
+      : "${CONTAINER_REGISTRY:?CONTAINER_REGISTRY is required}"
+      : "${TAGGED_IMAGE_NAME:?TAGGED_IMAGE_NAME is required}"
+      if [ -z "${DOCKER_AUTH_CONFIG:-}" ]; then
+        : "${DOCKER_USER:?DOCKER_USER is required when DOCKER_AUTH_CONFIG is empty}"
+        : "${DOCKER_PASSWORD:?DOCKER_PASSWORD is required when DOCKER_AUTH_CONFIG is empty}"
+        registry_auth=$(printf '%s:%s' "$DOCKER_USER" "$DOCKER_PASSWORD" | base64 | tr -d '\n')
+        DOCKER_AUTH_CONFIG=$(printf '{"auths":{"%s":{"auth":"%s"}}}' "$CONTAINER_REGISTRY" "$registry_auth")
+      fi
+      mkdir -p "$DOCKER_CONFIG"
+      printf '%s\n' "$DOCKER_AUTH_CONFIG" > "$DOCKER_CONFIG/config.json"
+  script:
+    - |
+      buildctl-daemonless.sh build \
+        --frontend=dockerfile.v0 \
+        --local context="$CI_PROJECT_DIR" \
+        --local dockerfile="$CI_PROJECT_DIR" \
+        --opt filename="$DOCKERFILE" \
+        --opt "build-arg:GOPROXY=$GOPROXY" \
+        --opt "label:org.opencontainers.image.source=$CI_PROJECT_URL" \
+        --opt "label:org.opencontainers.image.revision=$CI_COMMIT_SHORT_SHA" \
+        --opt "label:org.opencontainers.image.authors=$CI_COMMIT_AUTHOR" \
+        --opt "label:org.opencontainers.image.created=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" \
+        --opt "label:AUTHOR=$CI_COMMIT_AUTHOR" \
+        --opt "label:COMMIT=$CI_COMMIT_SHORT_SHA" \
+        --opt "label:GIT_REPO=$CI_PROJECT_URL" \
+        --export-cache "type=registry,ref=$CONTAINER_REGISTRY/$IMAGE_NAME-buildcache:$CI_COMMIT_REF_NAME,image-manifest=true" \
+        --import-cache "type=registry,ref=$CONTAINER_REGISTRY/$IMAGE_NAME-buildcache:$CI_DEFAULT_BRANCH" \
+        --import-cache "type=registry,ref=$CONTAINER_REGISTRY/$IMAGE_NAME-buildcache:$CI_COMMIT_REF_NAME" \
+        --output "type=image,name=$TAGGED_IMAGE_NAME,push=true" \
+        --output "type=image,name=$TAGGED_IMAGE_NAME_LATEST,push=true"
+
+integration-test:
+  stage: integration-test
+  extends: [ .go-cache ]
+  when: manual
+  retry: 2
+  needs:
+    - build
+  services:
+    - name: harbor.drom.ru/proxy_cache/library/percona:8.0.19-10-centos
+      alias: db
+      command: ["--default-authentication-plugin=mysql_native_password"]
+    - name: ${TAGGED_IMAGE_NAME}
+      alias: http
+      command: ["docker-entrypoint-ci", "./book-service"]
+  only:
+    - merge_requests
+    - master
+  variables:
+    MYSQL_ROOT_PASSWORD: pass
+    MYSQL_DATABASE: books
+    TZ: Asia/Vladivostok
+    FF_NETWORK_PER_BUILD: 1
+  script:
+    - go install -tags 'mysql' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.15.2
+    - go test ./integration-tests/... -v
+  before_script:
+    - !reference [ .go-cache, before_script ]
+    - export PATH=$PATH:$GOPATH/bin
+    - source ${CI_PROJECT_DIR}/configs/.env.ci

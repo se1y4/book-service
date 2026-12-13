@@ -1,93 +1,113 @@
 # book-service
 
+Read-only REST API микросервис «Книги» на Go по шаблону `git.drom.ru/drom-micro/go-skeleton`
+(каркас перенесён из `drom-push-server`).
 
+**Родительская задача:** Jira ALD-13677
 
-## Getting started
+## API
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+Единый JSON-конверт во всех ответах:
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://git.drom.ru/kazachenko_ia/book-service.git
-git branch -M master
-git push -uf origin master
+```json
+{ "success": true, "payload": [ ... ], "error": null }
 ```
 
-## Integrate with your tools
+| Метод | Путь | Описание |
+|---|---|---|
+| GET | `/` | Все книги (200, `payload` — массив из 10 `{id, author, book}`) |
+| GET | `/id/{id}` | Книга по ID. 200 — одна запись; 404 — `error="book not found: id=<N>"`; 400 — `error="invalid id"` |
+| GET | `/health` | Healthcheck |
+| GET | `/metrics` | Prometheus-метрики |
 
-* [Set up project integrations](https://git.drom.ru/kazachenko_ia/book-service/-/settings/integrations)
+Документация API: `doc/swagger.yml` (OpenAPI 3.0.3). Go-клиент генерируется из неё
+(`make client`, результат — `gen/book_client.gen.go`).
 
-## Collaborate with your team
+## Быстрый старт (локальная песочница)
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+Требуется Docker.
 
-## Test and Deploy
+```sh
+make up          # сеть book_service + http (dev.Dockerfile: air+dlv) + db (Percona 8.0.19)
+                 # миграции накатываются автоматически (dev-entrypoint.sh, DEV_MODE=true)
+make load_seeds  # 10 книг из seeds/books.sql
+curl localhost:8085/        # все книги
+curl localhost:8085/id/3    # одна книга
+curl localhost:8085/id/999  # 404
+curl localhost:8085/id/abc  # 400
+make down        # остановка и удаление сети
+```
 
-Use the built-in continuous integration in GitLab.
+Порты: `8085 → 8080` (API), `2345-2346 → 2345-2346` (Delve), `3306 → 3306` (MySQL).
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+## Основные команды
 
-***
+| Команда | Назначение |
+|---|---|
+| `make go` | запуск сервиса локально (`go run`, без Docker) |
+| `make test` | fmt + vet + unit-тесты с coverage |
+| `make lint` / `lint-all` / `lint-fix` | golangci-lint (MR-изменения / всё / с --fix) |
+| `make migrate` / `migrate_down` / `migrate_up_1` / `migrate_down_1` | миграции через `migrate/migrate:v4.15.2` в Docker |
+| `make migrate_create name=X` | скелет новой миграции |
+| `make load_seeds` | загрузка `seeds/*.sql` |
+| `make client` | генерация Go-клиента из `doc/swagger.yml` (oapi-codegen) |
+| `make up-integration-tests-environment` / `down-...` | test-стек (`docker-compose.test.yml`) |
+| `make run-integration-tests` | прогон интеграционных тестов в контейнере `tester` |
 
-# Editing this README
+## Дебаг (Delve в Docker)
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+Схема — по wiki.farpost.net, страница 522019034 («Дебаг в докере»); в сервисе
+реализована штатно:
 
-## Suggestions for a good README
+**1. Сервис (dev-контейнер).** `make up` — сервис стартует через `air`, а `full_bin`
+в `build/air.toml` запускает бинарник под отладчиком:
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+```sh
+dlv --headless --listen=:2345 --accept-multiclient --continue --api-version=2 exec ./tmp/main
+```
 
-## Name
-Choose a self-explaining name for your project.
+Delve слушает `:2345` внутри контейнера, compose публикует `127.0.0.1:2345`.
+В GoLand: **Run → Edit Configurations → + → Go Remote → `localhost:2345`**.
+Ставите брейкпоинты, запускаете конфигурацию — процесс уже запущен с `--continue`,
+брейкпоинты достигаются живым запросом. `--accept-multiclient` позволяет
+пере-аттачиться после hot-reload (изменение `.go`-файла → air пересобирает и
+перезапускает процесс под dlv).
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+Альтернативный режим — `build/go_debug.sh`: запуск конкретного бинарника под dlv
+на порту `2346` (`dlv --headless --listen=:2346 --api-version=2 exec "$@"`).
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+**2. Интеграционные тесты.** `make up-integration-tests-environment` поднимает
+test-стек, контейнер `tester` работает демоном:
+`dlv test ./integration-tests/... --listen=:2345 --headless=true --api-version=2`.
+GoLand: **Go Remote → `localhost:2345`**. `make run-integration-tests` — прогон
+тестов; брейкпоинты достигаются в GoLand.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+## Структура
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+```
+cmd/book-service/   # точка входа (fx)
+cmd/seeds/          # загрузка seeds/*.sql
+internal/
+  domain/           # dto, entity (GORM), interactor (бизнес-логика)
+  adapters/         # controller (HTTP), presenter (JSON-конверт), repository (gorm)
+  fxcontainer/      # сборка графа зависимостей
+  infrastructure/   # conf (envconfig), database, httpRouter, httpServer, middleware, logger
+build/              # Dockerfile (prod/dev/test), entrypoint'ы (docker-entrypoint.sh,
+                    # docker-entrypoint-ci.sh, dev-entrypoint.sh), air.toml, go_debug.sh
+configs/            # .env.example, .env.ci, oapi-codegen.yaml
+deployments/        # docker-compose.yml (песочница), docker-compose.test.yml (test-стек)
+doc/swagger.yml     # OpenAPI 3.0.3
+gen/                # сгенерированный Go-клиент
+migrations/         # golang-migrate (up/down)
+seeds/              # SQL-сиды
+integration-tests/  # интеграционные тесты
+```
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+Конфигурация — через ENV с префиксом `BOOK_SERVICE_*` (см. `configs/.env.example`).
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+## Вне состава задачи
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- Деплой в k8s (overlays/ArgoCD) — не переносится.
+- Sentry/Pyroscope — не переносится (логгер — vanilla logrus).
+- Kafka, Redis, Pulse — не переносятся.
+- Только чтение: 2 ручки, без CRUD.
