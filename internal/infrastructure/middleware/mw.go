@@ -15,13 +15,11 @@ const (
 	headerXRI  = "X-Real-IP"
 )
 
-// MiddleWare — набор middleware'ов сервиса.
 type MiddleWare struct {
 	log          *logrus.Logger
 	corsSettings *dto.CorsSettings
 }
 
-// NewMiddleWare — конструктор.
 func NewMiddleWare(
 	log *logrus.Logger,
 	corsSettings *dto.CorsSettings,
@@ -32,7 +30,6 @@ func NewMiddleWare(
 	}
 }
 
-// getIP — ip клиента из хедеров X-Real-IP / X-Forwarded-For или RemoteAddr.
 func (mw *MiddleWare) getIP(r *http.Request) string {
 	ip := r.Header.Get(headerXRI)
 	if net.ParseIP(ip) != nil {

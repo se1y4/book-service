@@ -16,7 +16,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// fakeListBooks — заглушка интерактора «все книги».
 type fakeListBooks struct {
 	books []entity.Book
 	err   error
@@ -26,7 +25,6 @@ func (f fakeListBooks) ListBooks() ([]entity.Book, error) {
 	return f.books, f.err
 }
 
-// fakeGetBookById — заглушка интерактора «книга по id».
 type fakeGetBookById struct {
 	book *entity.Book
 	err  error
@@ -41,7 +39,6 @@ func newTestController(listBooks ListBooksService, getBookById GetBookByIdServic
 	return NewBooksController(listBooks, getBookById, presenterForTest{}, logger)
 }
 
-// presenterForTest — настоящая презентация для юнит-тестов контроллера.
 type presenterForTest struct{}
 
 func (presenterForTest) MakeListResponse(books []entity.Book) ([]byte, error) {
@@ -58,7 +55,6 @@ func (presenterForTest) MakeErrorEnvelope(message string) ([]byte, error) {
 	return json.Marshal(dto.Envelope{Success: false, Error: &message})
 }
 
-// newTestRouter — роутер с реальными маршрутами фичи «books».
 func newTestRouter(ctrl *BooksController) *mux.Router {
 	router := mux.NewRouter()
 	router.HandleFunc("/", ctrl.List).Methods(http.MethodGet)
@@ -66,7 +62,6 @@ func newTestRouter(ctrl *BooksController) *mux.Router {
 	return router
 }
 
-// serve — обработка GET-запроса через тестовый роутер.
 func serve(t *testing.T, ctrl *BooksController, path string) *httptest.ResponseRecorder {
 	t.Helper()
 	router := newTestRouter(ctrl)
@@ -111,7 +106,6 @@ func TestBooksController_List_Happy(t *testing.T) {
 	assert.True(t, envelope.Success)
 	assert.Nil(t, envelope.Error)
 
-	// payload — массив из 10 записей {id, author, book}
 	var listResponse struct {
 		Payload []dto.BookDto `json:"payload"`
 	}

@@ -2,7 +2,6 @@ package dto
 
 import "github.com/sirupsen/logrus"
 
-// Config — конфигурация сервиса, заполняется из ENV (префикс BOOK_SERVICE_).
 type Config struct {
 	DevMode      bool         `envconfig:"BOOK_SERVICE_DEV_MODE" default:"true"`
 	Env          string       `envconfig:"BOOK_SERVICE_ENV" default:""`
@@ -13,7 +12,6 @@ type Config struct {
 	CorsSettings CorsSettings `envconfig:"-"`
 }
 
-// HTTPServer — настройки HTTP-сервера.
 type HTTPServer struct {
 	HTTPIp              string `envconfig:"BOOK_SERVICE_HTTP_IP" default:"0.0.0.0"`
 	HTTPPort            string `envconfig:"BOOK_SERVICE_HTTP_PORT" default:":8080"`
@@ -22,7 +20,6 @@ type HTTPServer struct {
 	HTTPShutDownTimeOut int    `envconfig:"BOOK_SERVICE_HTTP_SHUTDOWN_TIMEOUT" default:"10"`
 }
 
-// Db — настройки подключения к MySQL.
 type Db struct {
 	Host               string `envconfig:"BOOK_SERVICE_DB_HOST" default:"localhost"`
 	Port               string `envconfig:"BOOK_SERVICE_DB_PORT" default:"3306"`
@@ -32,10 +29,9 @@ type Db struct {
 	DbName             string `envconfig:"BOOK_SERVICE_DB_NAME" default:"books"`
 	MaxOpenConnections int    `envconfig:"BOOK_SERVICE_DB_MAX_OPEN_CONNECTIONS" default:"25"`
 	MaxIdleConnections int    `envconfig:"BOOK_SERVICE_DB_MAX_IDLE_CONNECTIONS" default:"5"`
-	ConnMaxLifetime    int    `envconfig:"BOOK_SERVICE_DB_CONN_MAX_LIFETIME" default:"60"` // в секундах
+	ConnMaxLifetime    int    `envconfig:"BOOK_SERVICE_DB_CONN_MAX_LIFETIME" default:"60"`
 }
 
-// CorsSettings — настройки CORS-заголовков.
 type CorsSettings struct {
 	CorsOrigin      string `envconfig:"BOOK_SERVICE_CORS_ORIGIN" default:"*"`
 	CorsMaxAge      string `envconfig:"BOOK_SERVICE_CORS_MAX_AGE" default:"86400"`

@@ -1,8 +1,6 @@
 FROM harbor.drom.ru/proxy_cache/library/golang:1.25-alpine as builder
-# Force the go compiler to use modules
 ENV GO111MODULE=on
 ENV GOPRIVATE=git.drom.ru
-# Create the user and group files to run unprivileged
 RUN mkdir /user && \
     echo 'nobody:x:65534:65534:nobody:/:' > /user/passwd && \
     echo 'nobody:x:65534:' > /user/group
@@ -11,7 +9,6 @@ RUN go install -tags 'mysql' github.com/golang-migrate/migrate/v4/cmd/migrate@v4
 RUN go install github.com/air-verse/air@v1.61.1
 RUN mkdir /build
 WORKDIR /build
-# Import the code
 COPY ./go.mod ./
 COPY ./go.sum ./
 RUN go mod download
@@ -27,8 +24,6 @@ ENV GOCACHE=$HOME/build/.cache/go-build
 
 WORKDIR /build
 
-# dev-entrypoint накатывает миграции (если BOOK_SERVICE_DEV_MODE != false),
-# затем запускает air: `air -c ./build/air.toml` (см. build/air.toml).
 ENTRYPOINT ["dev-entrypoint"]
 
 CMD ["-c", "./build/air.toml"]

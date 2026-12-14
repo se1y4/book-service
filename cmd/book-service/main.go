@@ -46,7 +46,6 @@ func createApp(errorChan chan error) fx.Option {
 	)
 }
 
-// registerRun — запуск и graceful-остановка HTTP-сервера.
 func registerRun(lc fx.Lifecycle, httpSrv *http.Server, errorChan chan error) {
 	lc.Append(fx.Hook{
 		OnStart: func(context.Context) error {

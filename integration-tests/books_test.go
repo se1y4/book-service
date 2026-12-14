@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-// envelope — JSON-конверт ответа сервиса.
 type envelope struct {
 	Success bool            `json:"success"`
 	Payload json.RawMessage `json:"payload"`
@@ -25,7 +25,7 @@ type bookJson struct {
 func getJSON(t *testing.T, url string) (int, envelope) {
 	t.Helper()
 
-	resp, err := http.Get(url)
+	resp, err := http.Get(url) //nolint:gosec
 	if err != nil {
 		t.Fatalf("GET %s: %v", url, err)
 	}
@@ -54,7 +54,7 @@ func TestGetAllBooks(t *testing.T) {
 	assert.Nil(t, response.Error)
 
 	var books []bookJson
-	assert.NoError(t, json.Unmarshal(response.Payload, &books))
+	require.NoError(t, json.Unmarshal(response.Payload, &books))
 	assert.Len(t, books, 10)
 	assert.Equal(t, int64(1), books[0].ID)
 	assert.Equal(t, "Robert C. Martin", books[0].Author)
@@ -72,7 +72,7 @@ func TestGetBookById(t *testing.T) {
 	assert.Nil(t, response.Error)
 
 	var book bookJson
-	assert.NoError(t, json.Unmarshal(response.Payload, &book))
+	require.NoError(t, json.Unmarshal(response.Payload, &book))
 	assert.Equal(t, bookJson{ID: 3, Author: "Eric Evans", Book: "Domain-Driven Design"}, book)
 }
 

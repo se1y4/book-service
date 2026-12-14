@@ -10,7 +10,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// Connection — пул соединений к MySQL: gorm + sqlx поверх одного *sql.DB.
 type Connection struct {
 	Db  *gorm.DB
 	Dbx *sqlx.DB
@@ -18,7 +17,6 @@ type Connection struct {
 
 var connection = &Connection{Db: nil, Dbx: nil}
 
-// GetConnection — ленивое создание подключения (singleton).
 func GetConnection(config dto.Db) (*Connection, error) {
 	if connection.Db == nil {
 		dsn := config.User + ":" + config.Password +

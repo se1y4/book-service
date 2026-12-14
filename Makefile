@@ -12,18 +12,14 @@ test:
 
 .PHONY: lint
 lint:
-	@# инструкция по установке https://golangci-lint.run/welcome/install/
-	@# линтит только последние изменение (флаг -n)
 	golangci-lint run -c .golangci.yml -n ./cmd/... ./internal/...
 
 .PHONY: lint-all
 lint-all:
-	@# инструкция по установке https://golangci-lint.run/welcome/install/
 	golangci-lint run -c .golangci.yml  ./cmd/... ./internal/...
 
 .PHONY: lint-fix
 lint-fix:
-	@# инструкция по установке https://golangci-lint.run/welcome/install/
 	golangci-lint run -c .golangci.yml --fix -n ./cmd/... ./internal/...
 
 .PHONY: govuln
@@ -72,13 +68,11 @@ migrate_down:
 
 .PHONY: migrate_down_1
 migrate_down_1:
-	# откатить текущую миграцию
 	docker run --rm -v $(PWD)/migrations:/migrations --network book_service migrate/migrate:v4.15.2 \
 		-path=/migrations/ -database $(DATABASE) down 1
 
 .PHONY: migrate_up_1
 migrate_up_1:
-	# накатить следующую миграцию
 	docker run --rm -v $(PWD)/migrations:/migrations --network book_service migrate/migrate:v4.15.2 \
 		-path=/migrations/ -database $(DATABASE) up 1
 

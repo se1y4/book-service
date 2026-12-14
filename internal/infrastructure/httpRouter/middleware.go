@@ -2,7 +2,6 @@ package httpRouter
 
 import "github.com/gorilla/mux"
 
-// setupMiddleware — подключение middleware'ов.
 func (wr *HTTPRouter) setupMiddleware() {
 	mwFuncs := []mux.MiddlewareFunc{
 		wr.mw.PanicMiddleware,

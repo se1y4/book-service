@@ -23,7 +23,6 @@ func main() {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
 
-	// Выполнить все сиды из папки
 	runSQLSeeds(conn.Db, "seeds")
 }
 
@@ -51,7 +50,6 @@ func runSQLSeeds(db *gorm.DB, dirPath string) {
 
 		log.Printf("Executing seed: %s", entry.Name())
 
-		// Разбиваем на отдельные запросы
 		statements := splitSQLStatements(string(content))
 
 		for _, stmt := range statements {
@@ -69,6 +67,5 @@ func runSQLSeeds(db *gorm.DB, dirPath string) {
 }
 
 func splitSQLStatements(sql string) []string {
-	// Простой сплит по ; (можно улучшить для edge-cases)
 	return strings.Split(sql, ";")
 }

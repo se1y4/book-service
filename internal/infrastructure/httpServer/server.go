@@ -7,7 +7,6 @@ import (
 	"git.drom.ru/book-services/book-service/internal/domain/dto"
 )
 
-// NewHTTPServer — HTTP-сервер с таймаутами из конфига.
 func NewHTTPServer(httpRouter http.Handler, cfg *dto.HTTPServer) *http.Server {
 	return &http.Server{
 		Addr:         cfg.HTTPIp + cfg.HTTPPort,

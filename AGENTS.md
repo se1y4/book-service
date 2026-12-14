@@ -37,7 +37,7 @@
 **Docker specifics**
 - Local sandbox: `deployments/docker-compose.yml` — `http` (dev.Dockerfile, air + dlv, ports `8085:8080`, `2345-2346`) + `db` (Percona 8.0.19).
 - The local network name is **book_service**; migration commands rely on this network to reach the MySQL container.
-- Migrations run automatically on container start when `BOOK_SERVICE_DEV_MODE != false`: dev container via `build/dev-entrypoint.sh` (before `air`), prod/test image via `build/docker-entrypoint.sh` (before the app binary).
+- Migrations run automatically on container start when `BOOK_SERVICE_DEV_MODE != false`: dev container via `build/dev-entrypoint.sh` (before `air`), prod/test image via `build/docker-entrypoint.sh` (before the app binary). The CI entrypoint (`build/docker-entrypoint-ci.sh`) does NOT run migrations — integration tests apply them themselves with the `migrate` binary (installed in the tester image and in the CI job).
 - Integration-test stack uses a separate compose file (`deployments/docker-compose.test.yml`) with `http` (prod image) + `db` + `tester` (Delve on `:2345`).
 
 **CI pipeline shortcuts** (mirrored in `.gitlab-ci.yml`)
@@ -45,8 +45,8 @@
 - Style check: `test -z "$(gofmt -d -l ./cmd/ ./internal/ | tee /dev/stderr)"`
 - Lint for MR: `golangci-lint run -c .golangci.yml --new-from-rev $CI_MERGE_REQUEST_DIFF_BASE_SHA ./cmd/... ./internal/...`
 - Full lint for master: `golangci-lint run -c .golangci.yml ./cmd/... ./internal/...`
-- Build image: `docker build -f build/Dockerfile …` (used by the manual `build` job)
-- Integration test job pulls the built image and runs `go test ./integration-tests/...`
+- Build image: buildkit build of `build/Dockerfile` via `buildctl-daemonless.sh` (manual `build` job, push to registry)
+- Integration test job pulls the built image, starts percona (alias `db`) + the app image (alias `http`), installs `migrate` and runs `go test ./integration-tests/... -v`
 
 **Debugging integration tests**
 - The test container runs a Delve server on **localhost:2345**; attach a remote debugger (Go Remote config) to this port for step-through debugging.

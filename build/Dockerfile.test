@@ -9,8 +9,6 @@ RUN mkdir /app
 WORKDIR /app
 
 RUN go install -tags 'mysql' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.15.2
-# dlv должен поддерживать версию Go из сборщика (golang:1.25-alpine) — берём latest,
-# как в dev.Dockerfile (зафиксированный v1.21.2 не умеет отлаживать бинарь на Go 1.25).
 RUN go install github.com/go-delve/delve/cmd/dlv@latest
 
 COPY ./go.mod ./

@@ -7,7 +7,6 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
-// setupHandlers — регистрация маршрутов.
 func (router *HTTPRouter) setupHandlers() {
 	router.mux.HandleFunc("/", router.booksController.List).
 		Methods(http.MethodGet).

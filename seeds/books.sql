@@ -1,5 +1,3 @@
--- REPLACE INTO делает сид идемпотентным: повторный make load_seeds
--- не падает с duplicate key (id — первичный ключ).
 replace into books (id, author, book) values
     (1, 'Robert C. Martin', 'Clean Code'),
     (2, 'Andrew Hunt, David Thomas', 'The Pragmatic Programmer'),

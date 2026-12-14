@@ -16,8 +16,8 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "127.0.0.1:8085:8080" # HTTP API
-      - "2345-2346:2345-2346" # delve: air (:2345) и go_debug.sh (:2346)
+      - "127.0.0.1:8085:8080"
+      - "2345-2346:2345-2346"
     env_file: ../configs/.env.example
     volumes:
       - ".././:/build"
@@ -25,7 +25,6 @@ services:
       - book_service
   db:
     image: harbor.drom.ru/proxy_cache/library/percona:8.0.19-10-centos
-    # Образ есть только для amd64 — на arm64-хостах (Apple Silicon) идёт эмуляция.
     platform: linux/amd64
     command: --default-authentication-plugin=mysql_native_password
     hostname: db

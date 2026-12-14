@@ -9,7 +9,6 @@ const (
 	cfgPrefix = "book-service"
 )
 
-// NewConf — конфигурация сервиса из переменных окружения (BOOK_SERVICE_*).
 func NewConf() (*dto.Config, error) {
 	cfg := &dto.Config{}
 

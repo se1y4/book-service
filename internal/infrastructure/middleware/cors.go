@@ -5,7 +5,6 @@ import (
 	"strings"
 )
 
-// CorsPolicyMiddleware — CORS-заголовки из конфига.
 func (mw *MiddleWare) CorsPolicyMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if mw.corsSettings.CorsOrigin == "*" {

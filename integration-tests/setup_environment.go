@@ -1,22 +1,22 @@
 package integration_tests
 
 import (
+	"bytes"
 	"database/sql"
+	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 
-	"github.com/go-sql-driver/mysql"
+	_ "github.com/go-sql-driver/mysql"
 )
 
-// Environment — окружение для интеграционных тестов.
 type Environment struct {
 	ServerURL string
 	DB        *sql.DB
 }
 
-// PrepareEnvironment — подключение к серверу (имя контейнера http в test-сети)
-// и к БД (idempotent-загрузка seeds).
 func PrepareEnvironment(t *testing.T) *Environment {
 	env := &Environment{
 		ServerURL: "http://http:8080",
@@ -26,42 +26,39 @@ func PrepareEnvironment(t *testing.T) *Environment {
 }
 
 func prepareDatabase(t *testing.T) *sql.DB {
-	// AllowNativePasswords=true: контейнер БД поднят с
-	// --default-authentication-plugin=mysql_native_password, а литерал
-	// mysql.Config{} по умолчанию запрещает native password, и FormatDSN
-	// сериализует allowNativePasswords=false в DSN.
-	cfg := mysql.Config{
-		User:                 "root",
-		Passwd:               "pass",
-		Net:                  "tcp",
-		Addr:                 "db:3306",
-		DBName:               "books",
-		AllowNativePasswords: true,
-	}
-	dsn := cfg.FormatDSN()
-
-	db, err := sql.Open("mysql", dsn)
+	dbConnString := "root:pass@tcp(db:3306)/books"
+	db, err := sql.Open("mysql", dbConnString)
 	if err != nil {
 		t.Fatal("Failed to open database connection:", err)
 	}
 
-	if err := db.Ping(); err != nil {
-		t.Fatal("Failed to ping database:", err)
+	if _, err := db.Exec("DROP DATABASE IF EXISTS books"); err != nil {
+		t.Fatal("failed to drop database:", err)
+	}
+
+	if _, err := db.Exec("CREATE DATABASE books"); err != nil {
+		t.Fatal("failed to create database:", err)
+	}
+
+	if _, err := db.Exec("USE books"); err != nil {
+		t.Fatal("failed to select database:", err)
+	}
+
+	migrateDBConnString := "mysql://root:pass@tcp(db:3306)/books"
+	err = executeCommand("migrate", "-path", "../migrations", "-database", migrateDBConnString, "up")
+	if err != nil {
+		t.Fatal("failed to execute migrations:", err)
 	}
 
 	loadSeeds(t, db)
 	return db
 }
 
-// loadSeeds — детерминированная загрузка seeds/books.sql:
-// очищает таблицу (создаётся миграцией при старте http-контейнера) и
-// вставляет канонический набор из 10 книг.
 func loadSeeds(t *testing.T, db *sql.DB) {
-	content, path, err := readSeedsFile()
+	content, err := readSeedsFile()
 	if err != nil {
-		t.Skipf("seeds file not available, skipping seed loading: %v", err)
+		t.Fatal("seeds file not available:", err)
 	}
-	_ = path
 
 	if _, err := db.Exec("delete from books"); err != nil {
 		t.Fatal("Failed to clear books table (was it created by migration?):", err)
@@ -78,19 +75,31 @@ func loadSeeds(t *testing.T, db *sql.DB) {
 	}
 }
 
-// readSeedsFile — ищет seeds/books.sql относительно CWD:
-// в контейнере tester CWD=/app (mount /app/seeds), локально — каталог пакета
-// (go test) или корень репозитория (CI).
-func readSeedsFile() ([]byte, string, error) {
-	candidates := []string{"seeds/books.sql", "../seeds/books.sql"}
-	for _, path := range candidates {
+func readSeedsFile() ([]byte, error) {
+	for _, path := range []string{"../seeds/books.sql", "seeds/books.sql"} {
 		if content, err := os.ReadFile(path); err == nil {
-			return content, path, nil
+			return content, nil
 		}
 	}
-	return nil, "", os.ErrNotExist
+	return nil, os.ErrNotExist
 }
 
 func splitSQLStatements(sqlContent string) []string {
 	return strings.Split(sqlContent, ";")
+}
+
+func executeCommand(name string, arg ...string) error {
+	cmd := exec.Command(name, arg...)
+
+	var stderr, stdout bytes.Buffer
+	cmd.Stderr = &stderr
+	cmd.Stdout = &stdout
+
+	err := cmd.Run()
+	if err != nil {
+		return fmt.Errorf("ошибка при выполнении команды '%s %s': %s, stderr: %s, stdout: %s",
+			name, arg, err, stderr.String(), stdout.String())
+	}
+
+	return nil
 }

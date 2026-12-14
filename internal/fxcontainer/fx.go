@@ -18,8 +18,6 @@ import (
 	"go.uber.org/fx"
 )
 
-// CreateApp — граф зависимостей сервиса:
-// config -> log -> db -> repository -> interactor -> presenter -> controller -> router -> server.
 func CreateApp(serviceName string) fx.Option {
 	return fx.Options(
 		newConfig(),
