@@ -26,9 +26,7 @@ RUN cp /usr/share/zoneinfo/Asia/Vladivostok /etc/localtime
 
 COPY ./migrations ./migrations
 COPY ./build/docker-entrypoint.sh /usr/local/bin/docker-entrypoint
-COPY ./build/docker-entrypoint-ci.sh /usr/local/bin/docker-entrypoint-ci
 RUN chmod +x /usr/local/bin/docker-entrypoint
-RUN chmod +x /usr/local/bin/docker-entrypoint-ci
 
 WORKDIR /
 

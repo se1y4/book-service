@@ -100,7 +100,7 @@ func parseID(value string) (int64, error) {
 func writeJSON(w http.ResponseWriter, status int, payload []byte) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_, _ = w.Write(payload) //nolint:gosec
+	_, _ = w.Write(payload)
 }
 
 func (c *BooksController) writeError(w http.ResponseWriter, status int, message string) {

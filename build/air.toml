@@ -4,8 +4,6 @@ tmp_dir = "/build/tmp"
 [build]
 cmd = "go build -o ./tmp/main ./cmd/book-service/main.go"
 bin = "/build/tmp/main"
-# Бинарник запускается под delve: headless-отладчик слушает :2345 внутри контейнера,
-# GoLand подключается по Go Remote на localhost:2345 (см. README, раздел «Дебаг»).
 full_bin = "dlv --headless --listen=:2345 --accept-multiclient --continue --api-version=2 exec ./tmp/main"
 delay = 100
 include_dir = []

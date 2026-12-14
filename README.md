@@ -1,10 +1,5 @@
 # book-service
 
-Read-only REST API микросервис «Книги» на Go по шаблону `git.drom.ru/drom-micro/go-skeleton`
-(каркас перенесён из `drom-push-server`).
-
-**Родительская задача:** Jira ALD-13677
-
 ## API
 
 Единый JSON-конверт во всех ответах:
@@ -15,27 +10,26 @@ Read-only REST API микросервис «Книги» на Go по шабло
 
 | Метод | Путь | Описание |
 |---|---|---|
-| GET | `/` | Все книги (200, `payload` — массив из 10 `{id, author, book}`) |
-| GET | `/id/{id}` | Книга по ID. 200 — одна запись; 404 — `error="book not found: id=<N>"`; 400 — `error="invalid id"` |
+| GET | `/` | Все книги (200, `payload` содержит массив из 10 `{id, author, book}`) |
+| GET | `/id/{id}` | Книга по ID: 200 (одна запись), 404 (`error="book not found: id=<N>"`), 400 (`error="invalid id"`) |
 | GET | `/health` | Healthcheck |
 | GET | `/metrics` | Prometheus-метрики |
 
 Документация API: `doc/swagger.yml` (OpenAPI 3.0.3). Go-клиент генерируется из неё
-(`make client`, результат — `gen/book_client.gen.go`).
+(`make client`, результат: `gen/book_client.gen.go`).
 
 ## Быстрый старт (локальная песочница)
 
 Требуется Docker.
 
 ```sh
-make up          # сеть book_service + http (dev.Dockerfile: air+dlv) + db (Percona 8.0.19)
-                 # миграции накатываются автоматически (dev-entrypoint.sh, DEV_MODE=true)
-make load_seeds  # 10 книг из seeds/books.sql
-curl localhost:8085/        # все книги
-curl localhost:8085/id/3    # одна книга
-curl localhost:8085/id/999  # 404
-curl localhost:8085/id/abc  # 400
-make down        # остановка и удаление сети
+make up
+make load_seeds
+curl localhost:8085/
+curl localhost:8085/id/3
+curl localhost:8085/id/999
+curl localhost:8085/id/abc
+make down
 ```
 
 Порты: `8085 → 8080` (API), `2345-2346 → 2345-2346` (Delve), `3306 → 3306` (MySQL).
@@ -56,10 +50,10 @@ make down        # остановка и удаление сети
 
 ## Дебаг (Delve в Docker)
 
-Схема — по wiki.farpost.net, страница 522019034 («Дебаг в докере»); в сервисе
+Схема: wiki.farpost.net, страница 522019034 («Дебаг в докере»); в сервисе
 реализована штатно:
 
-**1. Сервис (dev-контейнер).** `make up` — сервис стартует через `air`, а `full_bin`
+**1. Сервис (dev-контейнер).** `make up`: сервис стартует через `air`, а `full_bin`
 в `build/air.toml` запускает бинарник под отладчиком:
 
 ```sh
@@ -68,46 +62,36 @@ dlv --headless --listen=:2345 --accept-multiclient --continue --api-version=2 ex
 
 Delve слушает `:2345` внутри контейнера, compose публикует `127.0.0.1:2345`.
 В GoLand: **Run → Edit Configurations → + → Go Remote → `localhost:2345`**.
-Ставите брейкпоинты, запускаете конфигурацию — процесс уже запущен с `--continue`,
+Ставите брейкпоинты, запускаете конфигурацию: процесс уже запущен с `--continue`,
 брейкпоинты достигаются живым запросом. `--accept-multiclient` позволяет
 пере-аттачиться после hot-reload (изменение `.go`-файла → air пересобирает и
 перезапускает процесс под dlv).
 
-Альтернативный режим — `build/go_debug.sh`: запуск конкретного бинарника под dlv
+Альтернативный режим `build/go_debug.sh`: запуск конкретного бинарника под dlv
 на порту `2346` (`dlv --headless --listen=:2346 --api-version=2 exec "$@"`).
 
 **2. Интеграционные тесты.** `make up-integration-tests-environment` поднимает
 test-стек, контейнер `tester` работает демоном:
 `dlv test ./integration-tests/... --listen=:2345 --headless=true --api-version=2`.
-GoLand: **Go Remote → `localhost:2345`**. `make run-integration-tests` — прогон
+GoLand: **Go Remote → `localhost:2345`**. `make run-integration-tests`: прогон
 тестов; брейкпоинты достигаются в GoLand.
 
 ## Структура
 
 ```
-cmd/book-service/   # точка входа (fx)
-cmd/seeds/          # загрузка seeds/*.sql
+cmd/book-service/
+cmd/seeds/
 internal/
-  domain/           # dto, entity (GORM), interactor (бизнес-логика)
-  adapters/         # controller (HTTP), presenter (JSON-конверт), repository (gorm)
-  fxcontainer/      # сборка графа зависимостей
-  infrastructure/   # conf (envconfig), database, httpRouter, httpServer, middleware, logger
-build/              # Dockerfile (prod/dev/test), entrypoint'ы (docker-entrypoint.sh,
-                    # docker-entrypoint-ci.sh, dev-entrypoint.sh), air.toml, go_debug.sh
-configs/            # .env.example, .env.ci, oapi-codegen.yaml
-deployments/        # docker-compose.yml (песочница), docker-compose.test.yml (test-стек)
-doc/swagger.yml     # OpenAPI 3.0.3
-gen/                # сгенерированный Go-клиент
-migrations/         # golang-migrate (up/down)
-seeds/              # SQL-сиды
-integration-tests/  # интеграционные тесты
+  domain/
+  adapters/
+  fxcontainer/
+  infrastructure/
+build/
+configs/
+deployments/
+doc/swagger.yml
+gen/
+migrations/
+seeds/
+integration-tests/
 ```
-
-Конфигурация — через ENV с префиксом `BOOK_SERVICE_*` (см. `configs/.env.example`).
-
-## Вне состава задачи
-
-- Деплой в k8s (overlays/ArgoCD) — не переносится.
-- Sentry/Pyroscope — не переносится (логгер — vanilla logrus).
-- Kafka, Redis, Pulse — не переносятся.
-- Только чтение: 2 ручки, без CRUD.

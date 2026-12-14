@@ -17,16 +17,24 @@ type Environment struct {
 	DB        *sql.DB
 }
 
+func envOr(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
 func PrepareEnvironment(t *testing.T) *Environment {
 	env := &Environment{
-		ServerURL: "http://http:8080",
+		ServerURL: envOr("INTEGRATION_TESTS_SERVER_URL", "http://http:8080"),
 		DB:        prepareDatabase(t),
 	}
 	return env
 }
 
 func prepareDatabase(t *testing.T) *sql.DB {
-	dbConnString := "root:pass@tcp(db:3306)/books"
+	dbHost := envOr("INTEGRATION_TESTS_DB_HOST", "db")
+	dbConnString := fmt.Sprintf("root:pass@tcp(%s:3306)/books", dbHost)
 	db, err := sql.Open("mysql", dbConnString)
 	if err != nil {
 		t.Fatal("Failed to open database connection:", err)
@@ -44,7 +52,7 @@ func prepareDatabase(t *testing.T) *sql.DB {
 		t.Fatal("failed to select database:", err)
 	}
 
-	migrateDBConnString := "mysql://root:pass@tcp(db:3306)/books"
+	migrateDBConnString := fmt.Sprintf("mysql://root:pass@tcp(%s:3306)/books", dbHost)
 	err = executeCommand("migrate", "-path", "../migrations", "-database", migrateDBConnString, "up")
 	if err != nil {
 		t.Fatal("failed to execute migrations:", err)

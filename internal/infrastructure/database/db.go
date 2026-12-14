@@ -5,17 +5,15 @@ import (
 	"time"
 
 	"git.drom.ru/book-services/book-service/internal/domain/dto"
-	"github.com/jmoiron/sqlx"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 )
 
 type Connection struct {
-	Db  *gorm.DB
-	Dbx *sqlx.DB
+	Db *gorm.DB
 }
 
-var connection = &Connection{Db: nil, Dbx: nil}
+var connection = &Connection{Db: nil}
 
 func GetConnection(config dto.Db) (*Connection, error) {
 	if connection.Db == nil {
@@ -31,6 +29,10 @@ func GetConnection(config dto.Db) (*Connection, error) {
 		sqlDb.SetMaxIdleConns(config.MaxIdleConnections)
 		sqlDb.SetConnMaxLifetime(time.Duration(config.ConnMaxLifetime) * time.Second)
 
+		if err := sqlDb.Ping(); err != nil {
+			return nil, err
+		}
+
 		db, err := gorm.Open(mysql.New(mysql.Config{Conn: sqlDb}), &gorm.Config{
 			PrepareStmt: true,
 		})
@@ -38,13 +40,7 @@ func GetConnection(config dto.Db) (*Connection, error) {
 			return nil, err
 		}
 
-		dbx := sqlx.NewDb(sqlDb, "mysql")
-		if err := dbx.Ping(); err != nil {
-			return nil, err
-		}
-
 		connection.Db = db
-		connection.Dbx = dbx
 	}
 
 	return connection, nil

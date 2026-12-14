@@ -9,11 +9,11 @@ import (
 
 func (router *HTTPRouter) setupHandlers() {
 	router.mux.HandleFunc("/", router.booksController.List).
-		Methods(http.MethodGet).
+		Methods(http.MethodGet, http.MethodOptions).
 		Name("listBooks")
 
 	router.mux.HandleFunc("/id/{id}", router.booksController.GetByID).
-		Methods(http.MethodGet).
+		Methods(http.MethodGet, http.MethodOptions).
 		Name("getBookById")
 
 	router.mux.HandleFunc("/debug/pprof/", pprof.Index)
@@ -24,7 +24,7 @@ func (router *HTTPRouter) setupHandlers() {
 
 	router.mux.HandleFunc("/health", router.defaultController.Health).
 		Methods(http.MethodGet).
-		Name("iamok")
+		Name("health")
 
 	router.mux.Handle("/metrics", promhttp.Handler())
 	router.mux.NotFoundHandler = http.HandlerFunc(router.defaultController.NotFound)

@@ -4,7 +4,6 @@ import "github.com/sirupsen/logrus"
 
 type Config struct {
 	DevMode      bool         `envconfig:"BOOK_SERVICE_DEV_MODE" default:"true"`
-	Env          string       `envconfig:"BOOK_SERVICE_ENV" default:""`
 	LogLevel     logrus.Level `envconfig:"BOOK_SERVICE_LOG_LEVEL" default:"info"`
 	TimeZone     string       `envconfig:"BOOK_SERVICE_TIMEZONE" default:"Asia/Vladivostok"`
 	HTTPServer   HTTPServer   `envconfig:"-"`
@@ -13,11 +12,10 @@ type Config struct {
 }
 
 type HTTPServer struct {
-	HTTPIp              string `envconfig:"BOOK_SERVICE_HTTP_IP" default:"0.0.0.0"`
-	HTTPPort            string `envconfig:"BOOK_SERVICE_HTTP_PORT" default:":8080"`
-	HTTPReadTimeOut     int    `envconfig:"BOOK_SERVICE_HTTP_READ_TIMEOUT" default:"10"`
-	HTTPWriteTimeOut    int    `envconfig:"BOOK_SERVICE_HTTP_WRITE_TIMEOUT" default:"11"`
-	HTTPShutDownTimeOut int    `envconfig:"BOOK_SERVICE_HTTP_SHUTDOWN_TIMEOUT" default:"10"`
+	HTTPIp           string `envconfig:"BOOK_SERVICE_HTTP_IP" default:"0.0.0.0"`
+	HTTPPort         string `envconfig:"BOOK_SERVICE_HTTP_PORT" default:":8080"`
+	HTTPReadTimeOut  int    `envconfig:"BOOK_SERVICE_HTTP_READ_TIMEOUT" default:"10"`
+	HTTPWriteTimeOut int    `envconfig:"BOOK_SERVICE_HTTP_WRITE_TIMEOUT" default:"11"`
 }
 
 type Db struct {

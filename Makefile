@@ -1,5 +1,4 @@
 SHELL := /bin/bash
-GO := docker run --rm -it -v $(PWD):/usr/src/myapp -v $(GOPATH):/go -w /usr/src/myapp -p 8080:8080 golang:1.26-alpine go
 DATABASE := 'mysql://root:pass@tcp(db:3306)/books'
 OAPI_CODEGEN_VERSION ?= v2.4.1
 .PHONY: test

@@ -25,7 +25,7 @@ type bookJson struct {
 func getJSON(t *testing.T, url string) (int, envelope) {
 	t.Helper()
 
-	resp, err := http.Get(url) //nolint:gosec
+	resp, err := http.Get(url)
 	if err != nil {
 		t.Fatalf("GET %s: %v", url, err)
 	}
