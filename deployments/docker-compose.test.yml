@@ -10,7 +10,7 @@ services:
       - "db"
     env_file: ../configs/.env.ci
   db:
-    image: harbor.drom.ru/proxy_cache/library/percona:8.0.19-10-centos
+    image: percona:8.0
     platform: linux/amd64
     command: --default-authentication-plugin=mysql_native_password
     hostname: db

@@ -1,4 +1,4 @@
-FROM harbor.drom.ru/proxy_cache/library/golang:1.25-alpine as builder
+FROM golang:1.26-alpine as builder
 ENV GO111MODULE=on
 ENV GOPRIVATE=git.drom.ru
 RUN mkdir /user && \

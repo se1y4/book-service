@@ -1,4 +1,4 @@
-FROM harbor.drom.ru/proxy_cache/library/golang:1.25-alpine as builder
+FROM golang:1.26-alpine as builder
 ENV GO111MODULE=on
 ENV GOPRIVATE=git.drom.ru
 RUN mkdir /user && \
@@ -15,7 +15,7 @@ COPY ./cmd ./cmd
 COPY ./internal ./internal
 RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -ldflags="-s -w" -o book-service ./cmd/book-service/main.go
 
-FROM harbor.drom.ru/proxy_cache/library/alpine:3.15
+FROM alpine:3.15
 LABEL author=book-service
 COPY --from=builder /usr/share/zoneinfo /usr/share/zoneinfo
 COPY --from=builder /user/group /user/passwd /etc/
