@@ -1,0 +1,183 @@
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check_style:
+    name: Check format (gofmt)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+      - name: gofmt
+        run: test -z "$(gofmt -d -l ./cmd/ ./internal/ | tee /dev/stderr)"
+
+  unit_tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+          cache: true
+      - name: go test
+        run: go test -v -race ./internal/... ./cmd/...
+
+  lint:
+    name: Lint (golangci-lint)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+          cache: true
+      - name: Install golangci-lint
+        run: curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b "$(go env GOPATH)/bin" v2.8.0
+      - name: Run golangci-lint
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base=$(git merge-base "origin/${{ github.event.pull_request.base.ref }}" HEAD)
+            golangci-lint run -c .golangci.yml --new-from-rev "$base" ./cmd/... ./internal/...
+          else
+            golangci-lint run -c .golangci.yml ./cmd/... ./internal/...
+          fi
+
+  govulncheck:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+          cache: true
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+      - name: Run govulncheck
+        run: govulncheck ./...
+
+  golist:
+    name: Dependency updates
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+          cache: true
+      - name: Check for dependency updates
+        run: |
+          updates=$(go list -u -mod=readonly -f '{{if (and (not (or .Main .Indirect)) .Update)}}{{.Path}} {{.Version}} -> {{.Update.Version}}{{end}}' -m all)
+          [ -z "$updates" ]
+
+  build:
+    name: Build image
+    if: github.event_name == 'workflow_dispatch'
+    needs: [check_style, unit_tests]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: build/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:${{ github.sha }}
+            ghcr.io/${{ github.repository }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Image reference
+        id: image
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+  integration-test:
+    name: Integration tests
+    if: github.event_name == 'workflow_dispatch'
+    needs: [build]
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: percona:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: pass
+          MYSQL_DATABASE: books
+          TZ: Asia/Vladivostok
+        options: >-
+          --health-cmd "mysqladmin ping -h localhost"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 30
+      http:
+        image: ${{ needs.build.outputs.image }}
+        env:
+          BOOK_SERVICE_DEV_MODE: "true"
+          BOOK_SERVICE_ENV: dev
+          BOOK_SERVICE_LOG_LEVEL: info
+          BOOK_SERVICE_TIMEZONE: Asia/Vladivostok
+          BOOK_SERVICE_HTTP_IP: 0.0.0.0
+          BOOK_SERVICE_HTTP_PORT: ":8080"
+          BOOK_SERVICE_HTTP_READ_TIMEOUT: "10"
+          BOOK_SERVICE_HTTP_WRITE_TIMEOUT: "11"
+          BOOK_SERVICE_HTTP_SHUTDOWN_TIMEOUT: "10"
+          BOOK_SERVICE_DB_HOST: db
+          BOOK_SERVICE_DB_PORT: "3306"
+          BOOK_SERVICE_DB_USER: root
+          BOOK_SERVICE_DB_PASSWORD: pass
+          BOOK_SERVICE_DB_NAME: books
+          BOOK_SERVICE_DB_CHARSET: utf8mb4
+          BOOK_SERVICE_DB_MAX_OPEN_CONNECTIONS: "25"
+          BOOK_SERVICE_DB_MAX_IDLE_CONNECTIONS: "5"
+          BOOK_SERVICE_DB_CONN_MAX_LIFETIME: "60"
+          BOOK_SERVICE_CORS_ORIGIN: "*"
+          BOOK_SERVICE_CORS_MAX_AGE: "86400"
+          BOOK_SERVICE_CORS_METHODS: "GET, POST, PUT, DELETE, PATCH, HEAD, OPTIONS"
+          BOOK_SERVICE_CORS_HEADERS: "Content-Type, Access-Control-Allow-Headers, Authorization"
+          BOOK_SERVICE_CORS_CREDENTIALS: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+          cache: true
+      - name: Install migrate
+        run: go install -tags 'mysql' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.15.2
+      - name: Wait for server
+        run: |
+          for i in $(seq 1 30); do
+            curl -sf http://http:8080/ >/dev/null && break
+            sleep 2
+          done
+          curl -sf http://http:8080/
+      - name: go test
+        run: go test -count=1 -v ./integration-tests/...
